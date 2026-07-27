@@ -1,5 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Dimensions,
+  FlatList,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  interpolateColor,
+} from 'react-native-reanimated';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../theme';
@@ -10,47 +25,49 @@ import { Avatar } from '../../components/primitives/Avatar';
 import { IconButton } from '../../components/primitives/IconButton';
 import { Icon, type IconName } from '../../components/icon/Icon';
 import { CourseCard } from '../../components/cards/CourseCard';
-import { LiveClassCard } from '../../components/cards/LiveClassCard';
 import { Skeleton } from '../../components/primitives/Skeleton';
-import { EmptyState } from '../../components/feedback/EmptyState';
 import { ErrorState } from '../../components/feedback/ErrorState';
+import { EmptyState } from '../../components/feedback/EmptyState';
 import { useAuthStore } from '../../store/authStore';
-import { useRecentlyViewedStore } from '../../store/recentlyViewedStore';
 import {
-  useEnrolledCourses,
-  useEnrollment,
   useFeaturedCourses,
-  useTrendingCourses,
-  useCoursesByIds,
   useCourses,
 } from '../../hooks/useCourses';
-import { useUpcomingLiveSessions, useJoinLiveSession } from '../../hooks/useLive';
+import { useUpcomingLiveSessions } from '../../hooks/useLive';
+import { UpcomingClassCard } from '../../components/cards/UpcomingClassCard';
 import type { Course } from '../../types/models';
-import type { AppTabParamList, HomeStackParamList } from '../../navigation/types';
+import type { HomeStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'HomeMain'>;
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+const ALL_CATEGORY = 'All';
+
+// Static mapping for premium category cards
+const CATEGORY_MAP: Record<string, { icon: IconName; color: string; bg: string }> = {
+  'Web Development': { icon: 'globe', color: '#2563EB', bg: '#DBEAFE' },
+  'Data Science': { icon: 'trending', color: '#059669', bg: '#D1FAE5' },
+  'UI/UX Design': { icon: 'layers', color: '#D97706', bg: '#FEF3C7' },
+  'Mobile Development': { icon: 'system', color: '#7C3AED', bg: '#EDE9FE' },
+  'Cloud & DevOps': { icon: 'cloudOff', color: '#475569', bg: '#F1F5F9' },
+  'Product Management': { icon: 'award', color: '#DB2777', bg: '#FCE7F3' },
+  'Artificial Intelligence': { icon: 'sparkles', color: '#9333EA', bg: '#F3E8FF' },
+  'Career Skills': { icon: 'badgeCheck', color: '#0284C7', bg: '#E0F2FE' },
+};
+
+const DEFAULT_CATEGORY_STYLE = { icon: 'star' as IconName, color: '#4B5563', bg: '#F3F4F6' };
+
 export function HomeScreen({ navigation }: Props) {
   const theme = useTheme();
+  const { colors } = theme;
   const user = useAuthStore(s => s.user);
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
 
-  // Tabs live one level up in the navigation tree; cross-tab jumps go through the parent navigator.
-  const goToTab = (tab: keyof AppTabParamList) => (navigation.getParent() as any)?.navigate(tab);
-
-  const enrolledQuery = useEnrolledCourses();
   const featuredQuery = useFeaturedCourses();
-  const trendingQuery = useTrendingCourses();
-  const liveQuery = useUpcomingLiveSessions();
-  const joinLive = useJoinLiveSession();
-
-  const recentIds = useRecentlyViewedStore(s => s.courseIds);
-  const recentQuery = useCoursesByIds(recentIds);
   const allCoursesQuery = useCourses();
-
-  const inProgressCourses = enrolledQuery.data ?? [];
-  const recommended = (trendingQuery.data ?? []).filter(c => !inProgressCourses.some(e => e.id === c.id)).slice(0, 6);
+  const upcomingLiveQuery = useUpcomingLiveSessions();
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -60,22 +77,41 @@ export function HomeScreen({ navigation }: Props) {
 
   const openCourse = (courseId: string) => navigation.navigate('CourseDetails', { courseId });
 
+  // Derive unique categories from all courses
+  const categories = useMemo(() => {
+    const cats = new Set((allCoursesQuery.data ?? []).map(c => c.category));
+    return [ALL_CATEGORY, ...Array.from(cats)];
+  }, [allCoursesQuery.data]);
+
+  const courses = allCoursesQuery.data ?? [];
+
   return (
     <Screen
       scroll
       padded={false}
       onRefresh={onRefresh}
       refreshing={refreshing}
-      contentStyle={{ paddingHorizontal: theme.screenPadding }}
+      contentStyle={{ paddingBottom: 40 }}
     >
-      <View style={styles.header}>
+      {/* ── Header ─────────────────────────────────────────────── */}
+      <View style={[styles.header, { paddingHorizontal: theme.screenPadding }]}>
         <Pressable onPress={() => navigation.navigate('ProfileMain')} style={styles.headerLeft}>
           <Avatar uri={user?.avatarUrl} name={user?.name ?? 'You'} size={44} />
           <View>
-            <Text style={[theme.typography.caption, { color: theme.colors.primary, fontWeight: '600', letterSpacing: 0.5 }]}>
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.primary, fontWeight: '600', letterSpacing: 0.5 },
+              ]}
+            >
               {greeting().toUpperCase()}
             </Text>
-            <Text style={[theme.typography.title2, { color: theme.colors.onSurface, fontWeight: '700', marginTop: 1 }]}>
+            <Text
+              style={[
+                theme.typography.title2,
+                { color: theme.colors.onSurface, fontWeight: '700', marginTop: 1 },
+              ]}
+            >
               {user?.name ?? 'Learner'}
             </Text>
           </View>
@@ -88,136 +124,310 @@ export function HomeScreen({ navigation }: Props) {
         />
       </View>
 
-      <View style={{ marginTop: theme.spacing.lg }}>
-        <SearchBar value="" onChangeText={() => {}} onPress={() => navigation.navigate('Search')} editable={false} />
-      </View>
-
-      <View style={{ marginTop: theme.spacing.xxl }}>
-        <SectionHeader title="Continue learning" subtitle="Pick up right where you left off" />
-        {enrolledQuery.isLoading ? (
-          <HorizontalSkeletons />
-        ) : enrolledQuery.isError ? (
-          <ErrorState error={enrolledQuery.error} onRetry={enrolledQuery.refetch} />
-        ) : inProgressCourses.length === 0 ? (
-          <EmptyState
-            icon="learning"
-            title="No courses yet"
-            description="Enroll in a course to see your progress here."
-            actionLabel="Browse courses"
-            onAction={() => goToTab('LearningTab')}
-          />
-        ) : (
-          <HorizontalCourseList courses={inProgressCourses} onPress={openCourse} withProgress />
-        )}
-      </View>
-
-      <View style={{ marginTop: theme.spacing.xxl }}>
-        <SectionHeader
-          title="Live & upcoming"
-          subtitle="Today’s schedule and what’s next"
-          actionLabel="See all"
-          onAction={() => goToTab('LearningTab')}
+      {/* ── Search Bar ─────────────────────────────────────────── */}
+      <View style={{ paddingHorizontal: theme.screenPadding, marginTop: theme.spacing.lg }}>
+        <SearchBar
+          value=""
+          onChangeText={() => {}}
+          onPress={() => navigation.navigate('Search')}
+          editable={false}
+          placeholder="Search courses, skills, or topics..."
         />
-        {liveQuery.isLoading ? (
-          <HorizontalSkeletons />
-        ) : (liveQuery.data ?? []).length === 0 ? (
-          <EmptyState icon="live" title="Nothing scheduled" description="Check back soon for new live classes." />
-        ) : (
+      </View>
+
+      {/* ── Carousel Banners ───────────────────────────────────── */}
+      <View style={{ marginTop: theme.spacing.xl }}>
+        {featuredQuery.isLoading ? (
+          <View style={{ paddingHorizontal: theme.screenPadding }}>
+            <Skeleton height={170} radius={20} />
+          </View>
+        ) : (featuredQuery.data ?? []).length > 0 ? (
+          <BannerCarousel
+            courses={featuredQuery.data!}
+            onPress={openCourse}
+          />
+        ) : null}
+      </View>
+
+      {/* ── Browse by Category ─────────────────────────────────── */}
+      <View style={{ marginTop: theme.spacing.xxl }}>
+        <View style={{ paddingHorizontal: theme.screenPadding, marginBottom: theme.spacing.md }}>
+          <Text style={[theme.typography.title3, { color: colors.onSurface, fontWeight: '700' }]}>
+            Browse by Category
+          </Text>
+        </View>
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: theme.screenPadding, gap: 16, paddingBottom: 16 }}
+        >
+          {categories.filter(c => c !== 'All').map(cat => {
+            const style = CATEGORY_MAP[cat] || DEFAULT_CATEGORY_STYLE;
+            
+            const iconBg = theme.isDark ? colors.surfaceContainerHigh : style.bg;
+            const iconColor = style.color;
+            const textColor = colors.onSurfaceVariant;
+
+            return (
+              <Pressable
+                key={cat}
+                onPress={() => navigation.navigate('Category', { category: cat })}
+                style={{ alignItems: 'center', width: 72 }}
+              >
+                <View 
+                  style={[
+                    styles.compactCategoryIconWrap, 
+                    { 
+                      backgroundColor: iconBg,
+                      borderColor: theme.isDark ? colors.outlineVariant : 'transparent',
+                      borderWidth: theme.isDark ? StyleSheet.hairlineWidth : 0,
+                    }
+                  ]}
+                >
+                  <Icon name={style.icon} size={28} color={iconColor} />
+                </View>
+                <Text 
+                  style={[
+                    theme.typography.caption, 
+                    { color: textColor, marginTop: 8, textAlign: 'center', fontWeight: '500' }
+                  ]} 
+                  numberOfLines={2}
+                >
+                  {cat}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* ── Upcoming Live Sessions ─────────────────────────────── */}
+      <View style={{ marginTop: theme.spacing.lg }}>
+        <View style={{ paddingHorizontal: theme.screenPadding }}>
+          <SectionHeader 
+            title="Upcoming Courses" 
+            actionLabel="See All"
+            onActionPress={() => navigation.navigate('LiveClasses')}
+          />
+        </View>
+        
+        {upcomingLiveQuery.isLoading ? (
+          <View style={{ paddingHorizontal: theme.screenPadding, marginTop: theme.spacing.md }}>
+            <Skeleton height={140} radius={16} />
+          </View>
+        ) : upcomingLiveQuery.isError ? (
+          <View style={{ paddingHorizontal: theme.screenPadding }}>
+            <ErrorState error={upcomingLiveQuery.error} onRetry={upcomingLiveQuery.refetch} />
+          </View>
+        ) : upcomingLiveQuery.data && upcomingLiveQuery.data.length > 0 ? (
           <FlatList
-            data={liveQuery.data}
+            data={upcomingLiveQuery.data.slice(0, 5)} // show up to 5 upcoming
             horizontal
             showsHorizontalScrollIndicator={false}
             keyExtractor={item => item.id}
-            contentContainerStyle={{ gap: theme.spacing.md }}
+            contentContainerStyle={{ paddingHorizontal: theme.screenPadding, gap: 16, paddingBottom: 16, paddingTop: 8 }}
             renderItem={({ item }) => (
-              <LiveClassCard session={item} onPress={() => {}} onJoin={() => joinLive.mutate(item.id)} />
+              <View style={{ width: 280 }}>
+                <UpcomingClassCard
+                  session={item}
+                  onPress={() => {}} // Navigation to live session detail if it existed
+                />
+              </View>
             )}
           />
+        ) : (
+          <View style={{ paddingHorizontal: theme.screenPadding }}>
+            <EmptyState
+              icon="calendar"
+              title="No upcoming courses"
+              description="Check back later for new scheduled sessions."
+            />
+          </View>
         )}
       </View>
 
-      {featuredQuery.data && featuredQuery.data.length > 0 && (
-        <View style={{ marginTop: theme.spacing.xxl }}>
-          <SectionHeader title="Featured courses" subtitle="Hand-picked for this cohort" />
-          <HorizontalCourseList courses={featuredQuery.data} onPress={openCourse} />
-        </View>
-      )}
-
-      {recommended.length > 0 && (
-        <View style={{ marginTop: theme.spacing.xxl }}>
-          <SectionHeader title="Recommended for you" subtitle="Based on your interests" />
-          <HorizontalCourseList courses={recommended} onPress={openCourse} />
-        </View>
-      )}
-
-      {(recentQuery.data ?? []).length > 0 && (
-        <View style={{ marginTop: theme.spacing.xxl }}>
-          <SectionHeader title="Recently viewed" />
-          <HorizontalCourseList courses={recentQuery.data ?? []} onPress={openCourse} />
-        </View>
-      )}
-
-      <View style={{ marginTop: theme.spacing.xxl, marginBottom: theme.spacing.giant }}>
-        <SectionHeader title="All courses" subtitle="Browse our complete catalog" />
+      {/* ── Course Grid ────────────────────────────────────────── */}
+      <View style={{ paddingHorizontal: theme.screenPadding, marginTop: theme.spacing.lg }}>
+        <SectionHeader title="All Courses" />
         {allCoursesQuery.isLoading ? (
-          <HorizontalSkeletons />
+          <View style={styles.courseGrid}>
+            {[0, 1, 2, 3].map(i => (
+              <View key={i} style={styles.courseGridItem}>
+                <Skeleton height={130} radius={16} />
+                <Skeleton height={14} radius={4} style={{ marginTop: 8 }} />
+                <Skeleton height={12} radius={4} style={{ marginTop: 4 }} width={100} />
+              </View>
+            ))}
+          </View>
+        ) : allCoursesQuery.isError ? (
+          <ErrorState error={allCoursesQuery.error} onRetry={allCoursesQuery.refetch} />
+        ) : courses.length === 0 ? (
+          <EmptyState
+            icon="learning"
+            title="No courses found"
+            description="Our catalog is currently empty."
+          />
         ) : (
-          <HorizontalCourseList courses={allCoursesQuery.data ?? []} onPress={openCourse} />
+          <View style={styles.courseGrid}>
+            {courses.map((course: Course) => (
+              <View key={course.id} style={styles.courseGridItem}>
+                <CourseCard
+                  course={course}
+                  onPress={() => openCourse(course.id)}
+                  width="100%"
+                />
+              </View>
+            ))}
+          </View>
         )}
       </View>
     </Screen>
   );
 }
 
-function HorizontalCourseList({
+// ─── Banner Carousel ──────────────────────────────────────────────────────
+function BannerCarousel({
   courses,
   onPress,
-  withProgress,
 }: {
   courses: Course[];
   onPress: (id: string) => void;
-  withProgress?: boolean;
 }) {
-  return (
-    <FlatList
-      data={courses}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyExtractor={item => item.id}
-      contentContainerStyle={{ gap: 12 }}
-      renderItem={({ item }) =>
-        withProgress ? (
-          <ContinueLearningCard course={item} onPress={() => onPress(item.id)} />
-        ) : (
-          <CourseCard course={item} onPress={() => onPress(item.id)} />
-        )
-      }
-    />
+  const theme = useTheme();
+  const { colors } = theme;
+  const flatListRef = useRef<FlatList>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const BANNER_WIDTH = SCREEN_WIDTH - theme.screenPadding * 2;
+  const BANNER_GAP = theme.spacing.md;
+
+  useEffect(() => {
+    if (courses.length <= 1) return;
+    const interval = setInterval(() => {
+      setActiveIndex(prev => {
+        const next = (prev + 1) % courses.length;
+        flatListRef.current?.scrollToOffset({
+          offset: next * (BANNER_WIDTH + BANNER_GAP),
+          animated: true,
+        });
+        return next;
+      });
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [courses.length, BANNER_WIDTH, BANNER_GAP]);
+
+  const onScroll = useCallback(
+    (e: any) => {
+      const offset = e.nativeEvent.contentOffset.x;
+      const index = Math.round(offset / (BANNER_WIDTH + BANNER_GAP));
+      setActiveIndex(index);
+    },
+    [BANNER_WIDTH, BANNER_GAP],
   );
-}
 
-function ContinueLearningCard({ course, onPress }: { course: Course; onPress: () => void }) {
-  const enrollment = useEnrollment(course.id);
-  return <CourseCard course={course} onPress={onPress} progress={enrollment.data?.progress ?? 0} />;
-}
-
-function HorizontalSkeletons() {
   return (
-    <View style={{ flexDirection: 'row', gap: 12 }}>
-      {[0, 1].map(i => (
-        <View key={i} style={{ gap: 8 }}>
-          <Skeleton width={240} height={144} radius={16} />
-          <Skeleton width={180} height={14} />
-          <Skeleton width={120} height={12} />
+    <View>
+      <FlatList
+        ref={flatListRef}
+        data={courses}
+        horizontal
+        pagingEnabled={false}
+        snapToInterval={BANNER_WIDTH + BANNER_GAP}
+        decelerationRate="fast"
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: theme.screenPadding,
+          gap: BANNER_GAP,
+        }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        keyExtractor={item => item.id}
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() => onPress(item.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`Featured: ${item.title}`}
+          >
+            <View
+              style={[
+                styles.banner,
+                {
+                  width: BANNER_WIDTH,
+                  borderRadius: theme.radius.xl,
+                  overflow: 'hidden',
+                },
+              ]}
+            >
+              <Image
+                source={{ uri: item.coverImageUrl }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.bannerScrim} />
+              <View style={styles.bannerContent}>
+                <View
+                  style={[
+                    styles.bannerBadge,
+                    {
+                      backgroundColor: colors.primary,
+                      borderRadius: theme.radius.sm,
+                    },
+                  ]}
+                >
+                  <Icon name="sparkles" size={12} color={colors.onPrimary} />
+                  <Text
+                    style={[
+                      theme.typography.labelSmall,
+                      { color: colors.onPrimary },
+                    ]}
+                  >
+                    Featured
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    theme.typography.title2,
+                    { color: '#FFFFFF', fontWeight: '700', marginTop: 8 },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {item.title}
+                </Text>
+                <Text
+                  style={[
+                    theme.typography.bodySmall,
+                    { color: 'rgba(255,255,255,0.85)', marginTop: 4 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {item.instructor.name} · {item.durationHours}h · {item.level}
+                </Text>
+              </View>
+            </View>
+          </Pressable>
+        )}
+      />
+
+      {courses.length > 1 && (
+        <View style={styles.dotsRow}>
+          {courses.map((_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.dot,
+                {
+                  backgroundColor:
+                    i === activeIndex ? colors.primary : colors.outlineVariant,
+                  width: i === activeIndex ? 20 : 6,
+                },
+              ]}
+            />
+          ))}
         </View>
-      ))}
+      )}
     </View>
   );
 }
 
-
-
-
+// ─── Helpers ──────────────────────────────────────────────────────────────
 function greeting() {
   const hour = new Date().getHours();
   if (hour < 12) return 'Good morning';
@@ -225,14 +435,75 @@ function greeting() {
   return 'Good evening';
 }
 
-function firstName(name?: string) {
-  if (!name) return 'there';
-  return name.split(' ')[0];
-}
-
+// ─── Styles ───────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-
-
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 4,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  banner: {
+    height: 170,
+    justifyContent: 'flex-end',
+  },
+  bannerScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  bannerContent: {
+    padding: 16,
+  },
+  bannerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    alignSelf: 'flex-start',
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 12,
+  },
+  dot: {
+    height: 6,
+    borderRadius: 3,
+  },
+  categoryCard: {
+    width: 130,
+    padding: 16,
+    borderRadius: 20,
+    justifyContent: 'space-between',
+  },
+  categoryIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactCategoryIconWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 24, // Slight squircle feel
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  courseGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  courseGridItem: {
+    width: '47%',
+  },
 });

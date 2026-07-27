@@ -11,9 +11,10 @@ type LiveClassCardProps = {
   session: LiveSession;
   onPress: () => void;
   onJoin?: () => void;
+  width?: number | '100%';
 };
 
-export function LiveClassCard({ session, onPress, onJoin }: LiveClassCardProps) {
+export function LiveClassCard({ session, onPress, onJoin, width = '100%' }: LiveClassCardProps) {
   const theme = useTheme();
   const { colors } = theme;
   const isLive = session.status === 'live';
@@ -25,7 +26,7 @@ export function LiveClassCard({ session, onPress, onJoin }: LiveClassCardProps) 
       accessibilityLabel={`${session.title}, ${isLive ? 'live now' : 'upcoming live class'}`}
       style={[
         styles.card,
-        { backgroundColor: colors.surfaceContainerLow, borderRadius: theme.radius.lg, padding: theme.spacing.md },
+        { width, backgroundColor: colors.surfaceContainerLow, borderRadius: theme.radius.lg, padding: theme.spacing.md },
       ]}
     >
       <View>
@@ -119,7 +120,7 @@ function formatCountdown(scheduledAt: string) {
 }
 
 const styles = StyleSheet.create({
-  card: { width: 280 },
+  card: {},
   image: { width: '100%', height: 140 },
   badgeRow: { position: 'absolute', top: 10, left: 10 },
   badge: {

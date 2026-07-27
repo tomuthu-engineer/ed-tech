@@ -11,7 +11,7 @@ import { useTheme, absoluteFillStyle } from '../../theme';
 import { Icon } from '../icon/Icon';
 import { Avatar } from '../primitives/Avatar';
 import { IconButton } from '../primitives/IconButton';
-import { Badge } from '../primitives/Badge';
+
 import type { Post } from '../../types/models';
 
 type CommunityPostCardProps = {
@@ -96,11 +96,7 @@ export function CommunityPostCard({
         )}
       </View>
 
-      {post.courseId && (
-        <View style={{ marginTop: 6 }}>
-          <Badge label={post.communityName} tone="primary" />
-        </View>
-      )}
+
 
       {!!post.text && (
         <Text style={[theme.typography.bodyLarge, { color: colors.onSurface, marginTop: theme.spacing.sm }]}>

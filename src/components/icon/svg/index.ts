@@ -2,3 +2,8 @@ export { HomeIcon } from './HomeIcon';
 export { LearningIcon } from './LearningIcon';
 export { CommunityIcon } from './CommunityIcon';
 export { ProfileIcon } from './ProfileIcon';
+export { MyCoursesIcon } from './MyCoursesIcon';
+export { LiveClassIcon } from './LiveClassIcon';
+export { SavedIcon } from './SavedIcon';
+export { ExploreIcon } from './ExploreIcon';
+export { CertificateIcon } from './CertificateIcon';

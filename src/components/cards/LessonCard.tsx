@@ -10,7 +10,6 @@ type LessonCardProps = {
   onPress: () => void;
   isCompleted?: boolean;
   isLocked?: boolean;
-  isDownloaded?: boolean;
   isActive?: boolean;
 };
 
@@ -20,7 +19,7 @@ const typeIcon: Record<Lesson['type'], IconName> = {
   reading: 'fileText',
 };
 
-export function LessonCard({ lesson, index, onPress, isCompleted, isLocked, isDownloaded, isActive }: LessonCardProps) {
+export function LessonCard({ lesson, index, onPress, isCompleted, isLocked, isActive }: LessonCardProps) {
   const theme = useTheme();
   const { colors } = theme;
 
@@ -61,7 +60,6 @@ export function LessonCard({ lesson, index, onPress, isCompleted, isLocked, isDo
 
       <View style={{ alignItems: 'center', gap: 4 }}>
         {isCompleted && <Icon name="checkCircle" size={20} color={colors.success} />}
-        {isDownloaded && <Icon name="download" size={16} color={colors.onSurfaceVariant} />}
       </View>
     </Pressable>
   );

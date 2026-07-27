@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type GorhomBottomSheet from '@gorhom/bottom-sheet';
 import { useTheme } from '../../theme';
@@ -7,7 +8,6 @@ import { Screen } from '../../components/layout/Screen';
 import { Tabs } from '../../components/primitives/Tabs';
 import { FAB } from '../../components/primitives/FAB';
 import { Avatar } from '../../components/primitives/Avatar';
-import { Button } from '../../components/primitives/Button';
 import { IconButton } from '../../components/primitives/IconButton';
 import { Icon } from '../../components/icon/Icon';
 import { CommunityPostCard } from '../../components/cards/CommunityPostCard';
@@ -20,7 +20,6 @@ import {
   useBookmarkPost,
   useCommunityFeed,
   useComments,
-  useCreatePost,
   useFollowAuthor,
   useLikeComment,
   useLikePost,
@@ -32,15 +31,13 @@ import type { CommunityStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<CommunityStackParamList, 'CommunityMain'>;
 
-const FILTERS: { label: string; value: 'forYou' | 'following' | 'trending' }[] = [
+const FILTERS: { label: string; value: 'forYou' | 'following' }[] = [
   { label: 'For You', value: 'forYou' },
   { label: 'Following', value: 'following' },
-  { label: 'Trending', value: 'trending' },
 ];
 
-export function CommunityScreen(_props: Props) {
+export function CommunityScreen({ navigation }: Props) {
   const theme = useTheme();
-  const user = useAuthStore(s => s.user);
   const showSnackbar = useUiStore(s => s.showSnackbar);
 
   const [filterIndex, setFilterIndex] = useState(0);
@@ -51,7 +48,6 @@ export function CommunityScreen(_props: Props) {
   const bookmarkPost = useBookmarkPost();
   const followAuthor = useFollowAuthor();
 
-  const createSheetRef = useRef<GorhomBottomSheet>(null);
   const commentsSheetRef = useRef<GorhomBottomSheet>(null);
   const [activePost, setActivePost] = useState<Post | null>(null);
 
@@ -68,9 +64,6 @@ export function CommunityScreen(_props: Props) {
         <View style={{ paddingHorizontal: theme.screenPadding }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
             <Text style={[theme.typography.largeTitle, { color: theme.colors.onSurface, fontWeight: '700' }]}>Community</Text>
-            <Pressable onPress={() => (_props.navigation.getParent() as any)?.navigate('HomeTab', { screen: 'ProfileMain' })}>
-              <Avatar uri={user?.avatarUrl} name={user?.name ?? 'You'} size={38} />
-            </Pressable>
           </View>
           <View style={{ marginTop: theme.spacing.md }}>
             <Tabs tabs={FILTERS.map(f => f.label)} activeIndex={filterIndex} onChange={setFilterIndex} />
@@ -111,54 +104,16 @@ export function CommunityScreen(_props: Props) {
         )}
       </Screen>
 
-      <FAB icon="edit" label="Post" accessibilityLabel="Create a post" onPress={() => createSheetRef.current?.snapToIndex(0)} />
-
-      <AppBottomSheet ref={createSheetRef} snapPoints={['55%']}>
-        <CreatePostSheet
-          userName={user?.name ?? 'You'}
-          userAvatar={user?.avatarUrl}
-          onClose={() => createSheetRef.current?.close()}
-        />
-      </AppBottomSheet>
+      <FAB
+        icon="plus"
+        label="Post"
+        accessibilityLabel="Create a post"
+        onPress={() => navigation.navigate('CreatePost')}
+      />
 
       <AppBottomSheet ref={commentsSheetRef} snapPoints={['65%', '92%']}>
         {activePost && <CommentsSheet post={activePost} />}
       </AppBottomSheet>
-    </View>
-  );
-}
-
-function CreatePostSheet({ userName, userAvatar, onClose }: { userName: string; userAvatar?: string; onClose: () => void }) {
-  const theme = useTheme();
-  const [text, setText] = useState('');
-  const createPost = useCreatePost();
-
-  const handlePost = async () => {
-    if (!text.trim()) return;
-    await createPost.mutateAsync({ text: text.trim() });
-    setText('');
-    onClose();
-  };
-
-  return (
-    <View style={{ flex: 1, gap: theme.spacing.lg }}>
-      <View style={styles.sheetHeader}>
-        <Text style={[theme.typography.title2, { color: theme.colors.onSurface }]}>Create post</Text>
-        <IconButton name="close" accessibilityLabel="Close" onPress={onClose} />
-      </View>
-      <View style={styles.composerRow}>
-        <Avatar uri={userAvatar} name={userName} size={40} />
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          placeholder="Share a question, win, or update…"
-          placeholderTextColor={theme.colors.onSurfaceVariant}
-          multiline
-          autoFocus
-          style={[theme.typography.bodyLarge, styles.composerInput, { color: theme.colors.onSurface }]}
-        />
-      </View>
-      <Button label="Post" onPress={handlePost} loading={createPost.isPending} disabled={!text.trim()} fullWidth size="lg" />
     </View>
   );
 }
@@ -213,7 +168,7 @@ function CommentsSheet({ post }: { post: Post }) {
 
       <View style={styles.composerRow}>
         <Avatar uri={user?.avatarUrl} name={user?.name ?? 'You'} size={32} />
-        <TextInput
+        <BottomSheetTextInput
           value={draft}
           onChangeText={setDraft}
           placeholder="Add a comment…"
@@ -227,9 +182,7 @@ function CommentsSheet({ post }: { post: Post }) {
 }
 
 const styles = StyleSheet.create({
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   composerRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingTop: 8 },
-  composerInput: { flex: 1, minHeight: 100, textAlignVertical: 'top' },
   commentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
   commentLike: { alignItems: 'center', gap: 2, width: 32 },
   commentInput: { flex: 1, borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10 },

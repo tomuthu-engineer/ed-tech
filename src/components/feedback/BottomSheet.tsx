@@ -32,6 +32,9 @@ export const AppBottomSheet = forwardRef<GorhomBottomSheet, AppBottomSheetProps>
         index={-1}
         snapPoints={points}
         enablePanDownToClose
+        keyboardBehavior="interactive"
+        keyboardBlurBehavior="restore"
+        android_keyboardInputMode="adjustResize"
         backdropComponent={renderBackdrop}
         backgroundStyle={{ backgroundColor: theme.colors.surfaceContainerHigh, borderRadius: theme.radius.xxl }}
         handleIndicatorStyle={{ backgroundColor: theme.colors.outline, width: 36 }}

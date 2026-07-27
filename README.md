@@ -1,97 +1,108 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Edtech
 
-# Getting Started
+A premium, frontend-first React Native learning app — recorded courses, live classes, a community feed, notifications, and progress tracking. The entire app runs against a mocked backend (simulated network delay, errors, and offline states) so it's fully usable today; swapping in a real API later only touches the `src/api/` layer.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+Building the real backend? Start with **[BACKEND.md](./BACKEND.md)** — the full data model, endpoint contract, and business logic the client already assumes.
 
-## Step 1: Start Metro
+## Tech stack
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+- **React Native 0.86** (New Architecture, Hermes), **React 19**, **TypeScript**
+- **React Navigation** (native-stack + bottom-tabs) with a custom floating tab bar
+- **TanStack Query** for server state (caching, mutations, optimistic likes, infinite scroll)
+- **Zustand** for client state (auth session, theme, network simulation, UI toasts)
+- **React Native Reanimated + Gesture Handler** for micro-interactions (press scale, like burst, animated tab indicator, progress rings)
+- **@gorhom/bottom-sheet** for comments/quick-action sheets
+- **lucide-react-native** for a consistent icon set
+- A hand-built design-token system (`src/theme/`) — light/dark color roles, type scale, spacing, radius, elevation, motion — instead of a component library
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+## Getting started
 
-```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+> Make sure you've completed the React Native [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide first.
 
 ```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
+npm install
 ```
 
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+### iOS (first run / after native dep changes)
 
 ```sh
 bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
 bundle exec pod install
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+### Run the app
 
 ```sh
-# Using npm
-npm run ios
+# Terminal 1 — Metro
+npm start
 
-# OR using Yarn
-yarn ios
+# Terminal 2
+npm run android
+# or
+npm run ios
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+### Demo login
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+Auth is fully mocked — any password works for a seeded account:
 
-## Step 3: Modify your app
+- `ananya.sharma@demo.app` (or any of the other seeded users in `src/mocks/users.ts`)
+- OTP screens accept the fixed demo code **123456**
 
-Now that you have successfully run the app, let's make changes!
+## Mock backend
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+There is no server. `src/api/*.ts` exposes async functions shaped like a real REST client (`CourseAPI.getCourses()`, `CommunityAPI.likePost()`, ...); each call is routed through `src/api/client.ts`, which:
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+- adds a randomized **300–1200ms** network delay
+- occasionally throws a transient error (`ApiError`) so loading/error UI actually gets exercised
+- respects a simulated **offline** flag (`useNetworkStore`) that fails every call until it's cleared
+- is wrapped in `withRetry` for reads worth auto-retrying
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+All mutable state (enrollments, likes, comments, notification read-state, follows, profile edits) lives in an in-memory store (`src/api/db.ts`) seeded once from the pure fixtures in `src/mocks/` (8 courses, ~120 lessons, 10 live sessions, 50 community posts, 250 comments, 40 notifications, 6 users). Screens never import `src/mocks/` directly — they go through `src/hooks/` (TanStack Query) → `src/api/`.
 
-## Congratulations! :tada:
+## Project structure
 
-You've successfully run and modified your React Native App. :partying_face:
+```
+src/
+├── api/            Mocked API layer (auth, courses, lessons, live, community, notifications, profile, settings)
+├── components/
+│   ├── primitives/ Button, Chip, Badge, Avatar, TextField, SearchBar, Tabs, FAB, Skeleton...
+│   ├── cards/       CourseCard, LessonCard, LiveClassCard, CommunityPostCard...
+│   ├── feedback/    EmptyState, ErrorState, OfflineBanner, SnackbarHost, Dialog, BottomSheet
+│   ├── layout/      Screen, SectionHeader, StickyCTA
+│   └── icon/        Centralized Icon component over lucide-react-native
+├── hooks/          TanStack Query hooks per domain (useCourses, useCommunity, useAuth...)
+├── lib/            QueryClient + query key factory
+├── mocks/          Seed fixtures (users, courses, lessons, posts, comments, notifications...)
+├── navigation/     Auth stack, bottom tabs, per-tab stacks, custom tab bar
+├── screens/        onboarding, auth, home, learning, community, notifications, profile
+├── store/          Zustand stores (auth session, theme, network, recently-viewed, UI toasts)
+├── theme/          Design tokens: colors, typography, spacing, radius, elevation, motion
+└── types/          Shared domain models (Course, Lesson, Post, Notification...)
+```
 
-### Now what?
+## What's implemented
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+- **Onboarding + auth**: 3-slide onboarding, Welcome, Login, Register, Forgot Password, OTP verification, Reset Password
+- **Home**: greeting, search, continue learning, live/upcoming classes, featured & recommended courses, recently viewed, streak card, quick actions, announcements
+- **Learning**: enrolled courses, catalog browsing with search/category filters, course details (curriculum, reviews, sticky enroll/continue CTA), video player (simulated playback, speed/quality/captions, notes, bookmarks, next/previous lesson)
+- **Community**: for-you/following feed, like/comment/bookmark/follow, double-tap-to-like, comments bottom sheet, full-screen create-post flow with mock image attachments
+- **Notifications**: category filters, unread/read state, archive, mark-all-read
+- **Profile & settings**: stats, completed/bookmarked courses, theme (light/dark/system), language, notification & privacy toggles, logout
 
-# Troubleshooting
+See [SCREENS.md](./SCREENS.md) for a full screen-by-screen breakdown (layout, components, states, navigation).
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+## Known gaps / next steps
 
-# Learn More
+- Video playback is simulated (timer-driven progress over a static thumbnail) — no `react-native-video` wired up yet
+- "Add photo" in Create Post attaches a placeholder image; there's no native gallery/camera picker linked
+- No standalone Certificates or Saved-courses screen, and no achievements/badges section on Profile (bookmarks are still accessible via Profile's "Bookmarks" tab)
+- No automated test coverage yet beyond the default Jest scaffold
 
-To learn more about React Native, take a look at the following resources:
+## Useful commands
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+```sh
+npx tsc --noEmit   # type-check
+npm run lint       # ESLint
+npm test           # Jest
+```

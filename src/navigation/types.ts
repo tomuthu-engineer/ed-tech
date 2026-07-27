@@ -17,6 +17,8 @@ export type CourseStackParams = {
 
 export type HomeStackParamList = {
   HomeMain: undefined;
+  LiveClasses: undefined;
+  Category: { category: string };
   Search: undefined;
   Notifications: undefined;
   ProfileMain: undefined;
@@ -30,14 +32,9 @@ export type LearningStackParamList = {
 
 export type CommunityStackParamList = {
   CommunityMain: undefined;
+  CreatePost: undefined;
 };
 
-
-export type ProfileStackParamList = {
-  ProfileMain: undefined;
-  Settings: undefined;
-  EditProfile: undefined;
-} & CourseStackParams;
 
 export type AppTabParamList = {
   HomeTab: NavigatorScreenParams<HomeStackParamList>;

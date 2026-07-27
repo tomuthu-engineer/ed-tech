@@ -29,12 +29,12 @@ export const courseTags = [
 ];
 
 export const postTemplates = [
-  'Just finished the {topic} module — the explanation on {detail} finally made it click for me. 🙌',
+  'Just finished the {topic} module — the explanation on {detail} finally made it click for me.',
   'Quick tip for anyone stuck on {topic}: break it down into {detail} first, then build up. Saved me hours.',
   'Day {n} of my learning streak! Today I tackled {topic} and feeling good about {detail}.',
   'Does anyone have good resources on {topic}? Specifically looking to understand {detail} better.',
   'Shipped my first project using {topic} today. {detail} was trickier than expected but so worth it.',
-  'Live class on {topic} was 🔥 today. The Q&A on {detail} alone was worth attending.',
+  'Live class on {topic} was great today. The Q&A on {detail} alone was worth attending.',
   'Reviewing my notes on {topic} before the assessment — anyone else prepping for {detail}?',
   'Milestone unlocked: completed the {topic} track! Onto {detail} next.',
 ];
@@ -53,12 +53,12 @@ export const commentTemplates = [
   'This is exactly what I needed, thank you!',
   'Great breakdown, following for more.',
   'I had the same doubt — glad someone asked.',
-  'Bookmarking this for later 📌',
+  'Bookmarking this for later.',
   'Could you share the resource you used?',
-  'Congrats on the milestone! 🎉',
+  'Congrats on the milestone!',
   'This helped me debug the same issue yesterday.',
   'Solid explanation, way clearer than the docs.',
-  'Same here, day {n} and going strong 💪',
+  'Same here, day {n} and going strong.',
   'Following the same track, let’s keep each other accountable.',
 ];
 
@@ -69,7 +69,7 @@ export const notificationTemplates: Record<
   course: [
     { title: 'New lesson available', body: '"{course}" just added a new lesson to Module {n}.', icon: 'learning' },
     { title: 'Continue where you left off', body: 'You’re {pct}% through "{course}" — pick it back up?', icon: 'playCircle' },
-    { title: 'Course completed 🎉', body: 'You finished "{course}". Your certificate is ready.', icon: 'certificate' },
+    { title: 'Course completed', body: 'You finished "{course}". Your certificate is ready.', icon: 'certificate' },
   ],
   live: [
     { title: 'Live class starting soon', body: '"{course}" live session starts in 30 minutes.', icon: 'live' },
@@ -82,7 +82,7 @@ export const notificationTemplates: Record<
     { title: '{name} started following you', body: 'Check out their activity in the community.', icon: 'people' },
   ],
   system: [
-    { title: 'Welcome to the app 👋', body: 'Explore courses tailored to your goals.', icon: 'sparkles' },
+    { title: 'Welcome to the app', body: 'Explore courses tailored to your goals.', icon: 'sparkles' },
     { title: 'Streak at risk', body: 'Complete a lesson today to keep your {n}-day streak alive.', icon: 'flame' },
     { title: 'App updated', body: 'We polished the video player and fixed a few bugs.', icon: 'info' },
   ],

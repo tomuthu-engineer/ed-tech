@@ -8,7 +8,7 @@ import { IconButton } from '../../components/primitives/IconButton';
 import { Button } from '../../components/primitives/Button';
 import { Tabs } from '../../components/primitives/Tabs';
 import { Chip } from '../../components/primitives/Chip';
-import { useLesson, useLessons, useMarkLessonComplete, useToggleLessonDownload, useUpdateLastPosition } from '../../hooks/useLessons';
+import { useLesson, useLessons, useMarkLessonComplete, useUpdateLastPosition } from '../../hooks/useLessons';
 import { useEnrollment } from '../../hooks/useCourses';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
@@ -34,7 +34,6 @@ export function VideoPlayerScreen({ navigation, route }: Props) {
   const enrollmentQuery = useEnrollment(courseId);
   const markComplete = useMarkLessonComplete();
   const updateLastPosition = useUpdateLastPosition();
-  const toggleDownload = useToggleLessonDownload();
 
   const [isPlaying, setIsPlaying] = useState(true);
   const [position, setPosition] = useState(0);
@@ -49,7 +48,6 @@ export function VideoPlayerScreen({ navigation, route }: Props) {
   const trackWidth = useRef(1);
 
   const duration = lessonQuery.data?.durationSeconds ?? 0;
-  const isDownloaded = useAuthStore(s => s.user?.downloadedLessonIds.includes(lessonId)) ?? false;
   const isCompleted = enrollmentQuery.data?.completedLessonIds.includes(lessonId) ?? false;
 
   useEffect(() => {
@@ -150,13 +148,6 @@ export function VideoPlayerScreen({ navigation, route }: Props) {
               size={18}
               color={captionsOn ? theme.colors.primary : '#FFFFFF'}
               onPress={() => setCaptionsOn(v => !v)}
-            />
-            <IconButton
-              name="download"
-              accessibilityLabel={isDownloaded ? 'Remove download' : 'Download lesson'}
-              size={18}
-              color={isDownloaded ? theme.colors.primary : '#FFFFFF'}
-              onPress={() => userId && toggleDownload.mutate(lessonId)}
             />
           </View>
         </View>
